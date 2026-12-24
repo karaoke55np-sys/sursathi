@@ -97,9 +97,9 @@ async function handle(req:Request){
   const u=await currentUser();
   if(method==="GET"&&path[0]==="data"){
     const filters:Record<string,string>=u?{or:"(visibility.eq.public,owner.eq."+u.id+")"}:{visibility:"eq.public"};
-    const [songs,posts,favorites]=await Promise.all([catalog(),db("performances",{...filters,select:"*,profiles(name),likes(user_id)",order:"created.desc",limit:"300"}),u?db("favorites",{user_id:eq(u.id),select:"song_id",limit:"5000"}):[]]);
+    const [songs,posts,favorites]=await Promise.all([catalog(),db("performances",{...filters,select:"*,profiles:profiles!performances_owner_fkey(name),likes:likes!likes_performance_id_fkey(user_id)",order:"created.desc",limit:"300"}),u?db("favorites",{user_id:eq(u.id),select:"song_id",limit:"5000"}):[]]);
     const ids=posts.map((p:any)=>p.id);
-    const comments:any[]=[];for(let i=0;i<ids.length;i+=50){comments.push(...await db("comments",{performance_id:"in.("+ids.slice(i,i+50).join(",")+")",select:"*,profiles(name)",order:"created.asc",limit:"1000"}));}
+    const comments:any[]=[];for(let i=0;i<ids.length;i+=50){comments.push(...await db("comments",{performance_id:"in.("+ids.slice(i,i+50).join(",")+")",select:"*,profiles:profiles!comments_owner_fkey(name)",order:"created.asc",limit:"1000"}));}
     return json({user:u,songs,posts:posts.map((p:any)=>{const{profiles,likes,...rest}=p;return {...rest,name:profiles?.name||"Singer",likes:likes?.length||0,liked:likes?.some((l:any)=>l.user_id===u?.id)||false}}),comments:comments.map((c:any)=>{const{profiles,...rest}=c;return {...rest,name:profiles?.name||"Singer"}}),favorites:favorites.map((f:any)=>f.song_id),configured:true});
   }
   if(method!=="POST")throw new HttpError(404,"Not found.");
